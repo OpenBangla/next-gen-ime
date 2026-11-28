@@ -16,8 +16,8 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use iced::widget::{
-    Column, button, checkbox, column, container, horizontal_rule, radio, row, scrollable, slider,
-    text, text_input,
+    Column, Id, button, checkbox, column, container, operation, radio, row, rule, scrollable,
+    slider, text, text_input,
 };
 use iced::{Element, Font, Length, Task, Theme};
 use okkhor::khipro::KhiproPhonetic;
@@ -38,19 +38,18 @@ const INPUT_ID: &str = "roman-input";
 
 fn main() -> iced::Result {
     let font = load_bangla_font();
-    let mut app = iced::application("upodesh demo", App::update, App::view)
-        .theme(|_| Theme::Dark)
-        .window_size((1360.0, 860.0));
     let family = font.as_ref().map(|(_, family)| *family);
+    let mut app = iced::application(
+        move || (App::new(family), operation::focus(Id::new(INPUT_ID))),
+        App::update,
+        App::view,
+    )
+    .theme(|_: &App| Theme::Dark)
+    .window_size((1360.0, 860.0));
     if let Some((bytes, family)) = font {
         app = app.font(bytes).default_font(Font::with_name(family));
     }
-    app.run_with(move || {
-        (
-            App::new(family),
-            text_input::focus(text_input::Id::new(INPUT_ID)),
-        )
-    })
+    app.run()
 }
 
 /// Find a font with Bengali glyphs: iced's bundled font has none.
@@ -63,7 +62,10 @@ fn load_bangla_font() -> Option<(Vec<u8>, &'static str)> {
         }
     }
     const CANDIDATES: &[(&str, &str)] = &[
-        ("/System/Library/Fonts/KohinoorBangla.ttc", "Kohinoor Bangla"),
+        (
+            "/System/Library/Fonts/KohinoorBangla.ttc",
+            "Kohinoor Bangla",
+        ),
         (
             "/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf",
             "Noto Sans Bengali",
@@ -254,7 +256,9 @@ impl App {
     }
 
     fn corrector(&self) -> &Corrector {
-        self.corrector.as_ref().expect("corrector is always restored")
+        self.corrector
+            .as_ref()
+            .expect("corrector is always restored")
     }
 
     fn rebuild(&mut self, f: impl FnOnce(Corrector) -> Corrector) {
@@ -353,7 +357,7 @@ impl App {
             Message::ModeChanged(mode) => {
                 self.mode = mode;
                 self.refresh();
-                return text_input::focus(text_input::Id::new(INPUT_ID));
+                return operation::focus(Id::new(INPUT_ID));
             }
             Message::Knob(knob) => {
                 self.apply_knob(knob);
@@ -374,7 +378,7 @@ impl App {
                     self.roman.clear();
                     self.refresh();
                 }
-                return text_input::focus(text_input::Id::new(INPUT_ID));
+                return operation::focus(Id::new(INPUT_ID));
             }
             Message::ClearCommitted => {
                 self.line.clear();
@@ -506,12 +510,15 @@ impl App {
             r.push(radio(label, mode, Some(self.mode), Message::ModeChanged))
         });
 
-        let input = text_input("Type Roman text, e.g. amar sonar bangla (space commits)", &self.line)
-            .id(text_input::Id::new(INPUT_ID))
-            .on_input(Message::RomanChanged)
-            .on_submit(Message::Pick(0))
-            .size(20)
-            .padding(10);
+        let input = text_input(
+            "Type Roman text, e.g. amar sonar bangla (space commits)",
+            &self.line,
+        )
+        .id(Id::new(INPUT_ID))
+        .on_input(Message::RomanChanged)
+        .on_submit(Message::Pick(0))
+        .size(20)
+        .padding(10);
 
         let preedit = bn(if self.bangla.is_empty() {
             "—".to_string()
@@ -548,27 +555,28 @@ impl App {
             text("freq").width(80),
         ]
         .spacing(8);
-        let rows = self.suggestions.iter().enumerate().fold(
-            Column::new().spacing(2),
-            |col, (i, s)| {
-                let line = row![
-                    mono(format!("{}", i + 1)).width(28),
-                    bn(s.word.clone()).size(22).width(Length::Fill),
-                    mono(format!("{:.3}", s.score)).width(70),
-                    mono(cost(Some(s.edit_cost))).width(50),
-                    mono(cost(s.roman_cost)).width(55),
-                    mono(s.frequency.to_string()).width(80),
-                ]
-                .spacing(8)
-                .align_y(iced::Alignment::Center);
-                col.push(
-                    button(line)
-                        .style(button::text)
-                        .width(Length::Fill)
-                        .on_press(Message::Pick(i)),
-                )
-            },
-        );
+        let rows =
+            self.suggestions
+                .iter()
+                .enumerate()
+                .fold(Column::new().spacing(2), |col, (i, s)| {
+                    let line = row![
+                        mono(format!("{}", i + 1)).width(28),
+                        bn(s.word.clone()).size(22).width(Length::Fill),
+                        mono(format!("{:.3}", s.score)).width(70),
+                        mono(cost(Some(s.edit_cost))).width(50),
+                        mono(cost(s.roman_cost)).width(55),
+                        mono(s.frequency.to_string()).width(80),
+                    ]
+                    .spacing(8)
+                    .align_y(iced::Alignment::Center);
+                    col.push(
+                        button(line)
+                            .style(button::text)
+                            .width(Length::Fill)
+                            .on_press(Message::Pick(i)),
+                    )
+                });
 
         let completions = bn(if self.completions.is_empty() {
             "—".to_string()
@@ -584,7 +592,7 @@ impl App {
                 .spacing(10)
                 .align_y(iced::Alignment::Center),
             committed,
-            horizontal_rule(1),
+            rule::horizontal(1),
             text(format!(
                 "Suggestions — suggest_input ({})",
                 self.suggestions.len()
@@ -592,7 +600,7 @@ impl App {
             .size(16),
             header,
             scrollable(rows).height(Length::FillPortion(3)),
-            horizontal_rule(1),
+            rule::horizontal(1),
             text(format!(
                 "Prefix completions — complete_prefix ({})",
                 self.completions.len()
@@ -656,7 +664,7 @@ impl App {
                 c.max_roman_cost.to_string(),
                 slider(0..=400, c.max_roman_cost, knob(Knob::MaxRomanCost)).step(5u16),
             ),
-            horizontal_rule(1),
+            rule::horizontal(1),
             heading("Edit costs (EditCosts)"),
             labeled(
                 "insertion",
@@ -678,7 +686,8 @@ impl App {
                 k.transposition.to_string(),
                 slider(1..=200, k.transposition, knob(Knob::Transposition)).step(5u16),
             ),
-            checkbox("Apply class weights (data/weights.json)", k.class_weights)
+            checkbox(k.class_weights)
+                .label("Apply class weights (data/weights.json)")
                 .on_toggle(knob(Knob::ClassWeights)),
             bn("Bangla confusion pairs (শ/ষ/স, ন/ণ, ই/ঈ, ি/ী …) are always kept.").size(12),
             button("Reset defaults")
@@ -709,21 +718,21 @@ impl App {
         if let Some(bench) = &self.bench {
             col = col
                 .push(bn(format!("{BENCH_RUNS} runs of {}", bench.query)).size(13))
-                .push(percentile_row("suggest_input", fmt_percentiles(&bench.suggest)))
-                .push(percentile_row("complete_prefix", fmt_percentiles(&bench.prefix)));
+                .push(percentile_row(
+                    "suggest_input",
+                    fmt_percentiles(&bench.suggest),
+                ))
+                .push(percentile_row(
+                    "complete_prefix",
+                    fmt_percentiles(&bench.prefix),
+                ));
         }
 
-        col.push(horizontal_rule(1))
+        col.push(rule::horizontal(1))
             .push(heading("Memory (heap, via PeakAlloc)"))
             .push(stat_line("index heap", fmt_bytes(self.index_bytes)))
-            .push(stat_line(
-                "index load time",
-                fmt_duration(self.load_time),
-            ))
-            .push(stat_line(
-                "last query peak",
-                fmt_bytes(self.query_peak),
-            ))
+            .push(stat_line("index load time", fmt_duration(self.load_time)))
+            .push(stat_line("last query peak", fmt_bytes(self.query_peak)))
             .push(stat_line(
                 "live after query (incl. results)",
                 fmt_signed_bytes(self.query_live),
@@ -739,7 +748,7 @@ impl App {
                 )
                 .size(11),
             )
-            .push(horizontal_rule(1))
+            .push(rule::horizontal(1))
             .push(heading("Index (IndexStats)"))
             .push(stat_line("words", s.words.to_string()))
             .push(stat_line("graphemes", s.graphemes.to_string()))
