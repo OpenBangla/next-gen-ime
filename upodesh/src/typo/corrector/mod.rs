@@ -222,12 +222,12 @@ fn build_roman_tries(words: Vec<String>) -> [roman::RomanTrie; 2] {
     let mut khipro_pairs: Vec<(Vec<u8>, u32)> = Vec::new();
     for (i, w) in words.iter().enumerate() {
         let wid = i as u32;
-        for form in dhoni::convert_to_phonetic_variants(w, dhoni::Mode::Avro) {
+        for form in dhoni::avro::convert_variants(w) {
             if !form.is_empty() && form != *w {
                 avro_pairs.push((form.into_bytes(), wid));
             }
         }
-        for form in dhoni::convert_to_phonetic_variants(w, dhoni::Mode::Khipro) {
+        for form in dhoni::khipro::convert_variants(w) {
             if !form.is_empty() && form != *w {
                 khipro_pairs.push((form.into_bytes(), wid));
             }

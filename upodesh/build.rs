@@ -126,7 +126,10 @@ fn main() {
     let map_bytes = map.as_fst().as_bytes().to_vec();
 
     // ---- Roman tries for both modes -------------------------------
-    let roman_modes = [dhoni::Mode::Avro, dhoni::Mode::Khipro];
+    let roman_variants: [fn(&str) -> Vec<String>; 2] = [
+        dhoni::avro::convert_variants,
+        dhoni::khipro::convert_variants,
+    ];
 
     let mut blob = Vec::new();
     blob.extend_from_slice(MAGIC_V3);
@@ -146,11 +149,11 @@ fn main() {
         word_off.push(words_blob.len() as u32);
         words_blob.extend_from_slice(w.as_bytes());
     }
-    for mode in roman_modes {
+    for variants in roman_variants {
         // collect (form, word id)
         let mut forms: Vec<(Vec<u8>, u32)> = Vec::new();
         for (wi, w) in words.iter().enumerate() {
-            for f in dhoni::convert_to_phonetic_variants(w, mode) {
+            for f in variants(w) {
                 if f.is_empty() {
                     continue;
                 }
