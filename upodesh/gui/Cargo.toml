@@ -5,10 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
-upodesh = { path = ".." }
-iced = "0.13.1"
+iced = "0.14"
 okkhor = { version = "0.10", features = ["khipro"] }
 peak_alloc = "0.3"
+upodesh = { path = ".." }
 
 [profile.release]
 opt-level = 3

@@ -10,9 +10,9 @@
 //! Usage:
 //!   cargo run --release --example percentiles
 
+use peak_alloc::PeakAlloc;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
-use peak_alloc::PeakAlloc;
 
 #[global_allocator]
 static PEAK_ALLOC: PeakAlloc = PeakAlloc;
@@ -74,7 +74,7 @@ fn main() {
     println!("reference bar: GBoard tracks <5 ms/keystroke; we're µs-range.");
 
     let current_mem = PEAK_ALLOC.current_usage_as_mb();
-	println!("\nThis program currently uses {} MB of RAM.", current_mem);
-	let peak_mem = PEAK_ALLOC.peak_usage_as_mb();
-	println!("The max amount that was used {} MB of RAM.", peak_mem);
+    println!("\nThis program currently uses {} MB of RAM.", current_mem);
+    let peak_mem = PEAK_ALLOC.peak_usage_as_mb();
+    println!("The max amount that was used {} MB of RAM.", peak_mem);
 }
